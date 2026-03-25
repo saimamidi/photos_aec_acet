@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AEC / ACET Student Photo Explorer</title>
+
+<style>
+body{
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg,#e0f7fa,#b2ebf2);
+    text-align:center;
+    padding:20px;
+}
+h2{color:#0d47a1}
+select,input{
+    padding:12px;
+    width:260px;
+    border-radius:25px;
+    border:2px solid #03a9f4;
+    font-size:16px;
+    text-transform:uppercase;
+    margin:5px;
+}
+button{
+    padding:10px 16px;
+    border:none;
+    border-radius:25px;
+    background:#03a9f4;
+    color:white;
+    margin:5px;
+    font-size:14px;
+    cursor:pointer;
+}
+button:hover{background:#0288d1}
+#loader{
+    margin-top:15px;
+    font-weight:bold;
+    color:#01579b;
+}
+#seriesGrid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(140px,1fr));
+    gap:15px;
+    margin-top:25px;
+}
+.card{
+    background:white;
+    border-radius:10px;
+    padding:6px;
+    box-shadow:0 4px 10px rgba(0,0,0,.15);
+}
+.card img{
+    width:100%;
+    height:180px;
+    object-fit:contain;
+}
+.roll{font-size:13px;font-weight:bold}
+</style>
+</head>
+
+<body>
+
+<h2>🎓 AEC / ACET Student Photo Explorer</h2>
+
+<select id="college">
+    <option value="AEC">AEC</option>
+    <option value="ACET">ACET</option>
+</select>
+
+<br>
+
+<input id="rollInput" placeholder="Enter Roll / Series">
+<br><br>
+
+<button onclick="loadAuto()">🔍 Load</button>
+
+<div>
+    <button onclick="loadBranch('CSE')">CSE</button>
+    <button onclick="loadBranch('ECE')">ECE</button>
+    <button onclick="loadBranch('EEE')">EEE</button>
+    <button onclick="loadBranch('MECH')">MECH</button>
+    <button onclick="loadBranch('CIVIL')">CIVIL</button>
+    <button onclick="loadBranch('AIML')">AIML</button>
+    <button onclick="loadBranch('DS')">DATA SCIENCE</button>
+    <button onclick="loadBranch('IT')">IT</button>
+</div>
+
+<div id="loader"></div>
+<div id="seriesGrid"></div>
+
+<script>
+// ================= CONFIG =================
+const BASE_URLS = {
+    AEC : "https://info.aec.edu.in/AEC/StudentPhotos/",
+    ACET: "https://info.aec.edu.in/acet/StudentPhotos/"
+};
+
+// ✅ UPDATED PREFIX CONFIG
+const PREFIX = {
+    AEC : ["23A91A","24A95A"],
+
+    // ACET must generate 23P31A first, then 24P35A
+    ACET : ["23P31A","24P35A"]
+};
+
+const BRANCHES = {
+    CSE:"05", ECE:"04", EEE:"02", MECH:"03",
+    CIVIL:"01", AIML:"61", DS:"44", IT:"12"
+};
+
+// prevent duplicates
+const renderedRolls = new Set();
+
+// ================= HELPERS =================
+function clearGrid(){
+    document.getElementById("seriesGrid").innerHTML = "";
+    renderedRolls.clear();
+}
+
+function addCard(baseURL, roll){
+    const key = baseURL + roll;
+    if(renderedRolls.has(key)) return;
+    renderedRolls.add(key);
+
+    const grid = document.getElementById("seriesGrid");
+    const div = document.createElement("div");
+    div.className = "card";
+
+    const img = document.createElement("img");
+    img.src = baseURL + roll + ".jpg";
+    img.loading = "lazy";
+
+    // ❗ remove card if image does not exist
+    img.onerror = () => {
+        div.remove();
+        renderedRolls.delete(key);
+    };
+
+    const link = document.createElement("a");
+    link.href = img.src;
+    link.target = "_blank";
+    link.appendChild(img);
+
+    const rollDiv = document.createElement("div");
+    rollDiv.className = "roll";
+    rollDiv.textContent = roll;
+
+    div.appendChild(link);
+    div.appendChild(rollDiv);
+    grid.appendChild(div);
+}
+
+// ================= SERIES GENERATION =================
+function generateFullSeries(baseURL, baseRoll){
+    // 01–99
+    for(let i=1;i<=99;i++){
+        addCard(baseURL, baseRoll + i.toString().padStart(2,"0"));
+    }
+    // A0–Z9
+    for(let c=65;c<=90;c++){
+        for(let n=0;n<=9;n++){
+            addCard(baseURL, baseRoll + String.fromCharCode(c) + n);
+        }
+    }
+}
+
+// ================= LOADERS =================
+function loadBranch(branch){
+    clearGrid();
+
+    const college = document.getElementById("college").value;
+    const baseURL = BASE_URLS[college];
+    const branchCode = BRANCHES[branch];
+
+    document.getElementById("loader").textContent =
+        `Loading ${college} ${branch} students...`;
+
+    // ✅ ACET now follows: 23P31A → 24P35A (branch-wise)
+    PREFIX[college].forEach(prefix=>{
+        generateFullSeries(baseURL, prefix + branchCode);
+    });
+
+    document.getElementById("loader").textContent = "Done ✅";
+}
+
+function loadAuto(){
+    clearGrid();
+    const val = document.getElementById("rollInput").value.trim().toUpperCase();
+    const college = document.getElementById("college").value;
+    const baseURL = BASE_URLS[college];
+
+    document.getElementById("loader").textContent = "Loading...";
+
+    if(val.length === 10){
+        addCard(baseURL, val);
+        document.getElementById("loader").textContent = "Done ✅";
+    }
+    else if(val.length === 8){
+        generateFullSeries(baseURL, val);
+        document.getElementById("loader").textContent = "Done ✅";
+    }
+    else{
+        alert("Enter valid 8 or 10 digit roll number");
+        document.getElementById("loader").textContent = "";
+    }
+}
+</script>
+
+</body>
+</html>
